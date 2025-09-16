@@ -405,6 +405,11 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Show login screen
     showElement('loginContainer');
+    
+    // Initialize main app if already logged in
+    if (localStorage.getItem('userRole')) {
+        initializeMainApp();
+    }
 });
 
 // Event Listeners Setup
@@ -418,6 +423,7 @@ function initializeEventListeners() {
     roleCards.forEach(card => {
         card.addEventListener('click', function() {
             selectRole(this.dataset.role);
+            handleLogin();
         });
     });
     
@@ -430,9 +436,20 @@ function initializeEventListeners() {
     navLinks.forEach(link => {
         link.addEventListener('click', function(e) {
             e.preventDefault();
-            switchSection(this.dataset.section);
+            const section = this.getAttribute('data-section');
+            if (section) {
+                switchSection(section);
+            }
         });
     });
+    
+    // Initialize first section as active
+    if (navLinks.length > 0) {
+        const firstSection = navLinks[0].getAttribute('data-section');
+        if (firstSection) {
+            switchSection(firstSection);
+        }
+    }
     
     // Logout button
     const logoutBtn = document.getElementById('logoutButton');
@@ -652,121 +669,6 @@ function handleLogout() {
     }
 }
 
-// Main Application Initialization
-function initializeMainApp() {
-    updateUserDisplay();
-    loadDashboardContent();
-    loadLocationDetails();
-    loadMonitoringData();
-    loadAnalyticsData();
-    loadAlertsData();
-    loadReportsData();
-    updateMapDisplay();
-    
-    if (AppState.autoRefresh) {
-        startAutoRefresh();
-    }
-}
-
-function updateUserDisplay() {
-    const roleNames = {
-        farmer: 'Farmer',
-        policymaker: 'Policy Maker',
-        planner: 'Planner',
-        researcher: 'Researcher'
-    };
-    
-    const userRole = document.getElementById('userRole');
-    if (userRole) {
-        userRole.textContent = roleNames[AppState.currentRole] || 'User';
-    }
-}
-
-// Section Navigation
-function switchSection(sectionName) {
-    // Hide all sections
-    document.querySelectorAll('.content-section').forEach(section => {
-        section.classList.remove('active');
-    });
-    
-    // Show target section
-    const targetSection = document.getElementById(sectionName);
-    if (targetSection) {
-        targetSection.classList.add('active');
-    }
-    
-    // Update navigation
-    document.querySelectorAll('.nav-link').forEach(link => {
-        link.classList.remove('active');
-    });
-    const activeLink = document.querySelector(`[data-section="${sectionName}"]`);
-    if (activeLink) {
-        activeLink.classList.add('active');
-    }
-    
-    AppState.currentSection = sectionName;
-    
-    // Load section-specific data
-    switch (sectionName) {
-        case 'monitoring':
-            loadMonitoringData();
-            break;
-        case 'analytics':
-            loadAnalyticsData();
-            break;
-        case 'alerts':
-            loadAlertsData();
-            break;
-        case 'reports':
-            loadReportsData();
-            break;
-    }
-}
-
-// Dashboard Content Loading
-function loadDashboardContent() {
-    const roleData = RoleData[AppState.currentRole];
-    if (!roleData) return;
-    
-    const metricsGrid = document.getElementById('metricsGrid');
-    const chartsGrid = document.getElementById('chartsGrid');
-    
-    if (metricsGrid) {
-        // Load metrics
-        metricsGrid.innerHTML = roleData.metrics.map(metric => `
-            <div class="metric-card">
-                <div class="metric-header">
-                    <div class="metric-icon">${getMetricIcon(metric.icon)}</div>
-                    <div class="metric-value">${metric.value}</div>
-                </div>
-                <h3 class="metric-title">${metric.title}</h3>
-                <div class="metric-trend trend-${metric.trend}">
-                    <span class="trend-indicator">${getTrendIcon(metric.trend)}</span>
-                    ${metric.trendText}
-                </div>
-                <p class="metric-description">${metric.description}</p>
-            </div>
-        `).join('');
-    }
-    
-    if (chartsGrid) {
-        // Load charts
-        chartsGrid.innerHTML = roleData.charts.map(chart => `
-            <div class="chart-container">
-                <h3>${chart.title}</h3>
-                <div class="chart-display" data-chart-type="${chart.type}" data-chart-data="${chart.data}">
-                    <div class="chart-placeholder">
-                        ${chart.type.toUpperCase()} Chart - ${chart.title}
-                    </div>
-                </div>
-            </div>
-        `).join('');
-        
-        // Initialize charts with sample data
-        initializeCharts();
-    }
-}
-
 function getMetricIcon(iconType) {
     const icons = {
         'water-level': '💧',
@@ -797,6 +699,137 @@ function getTrendIcon(trend) {
         'info': 'ℹ️'
     };
     return icons[trend] || '→';
+}
+
+// Chart Initialization
+function initializeCharts() {
+    const chartContainers = document.querySelectorAll('.chart-display');
+    chartContainers.forEach(container => {
+        const chartType = container.dataset.chartType;
+        // In a real app, you'd pass real data here
+        switch(chartType) {
+            case 'line': addLineChart(container); break;
+            case 'bar': addBarChart(container); break;
+            case 'scatter': addScatterChart(container); break;
+            case 'heatmap': addHeatmapChart(container); break;
+            case 'radar': addRadarChart(container); break;
+            case 'gauge': addGaugeChart(container); break;
+            case 'map': addMapVisualization(container); break;
+            default: addGenericChart(container); break;
+        }
+    });
+}
+
+// Dashboard Content Loading
+function loadDashboardContent() {
+    const roleData = RoleData[AppState.currentRole];
+    if (!roleData) return;
+
+    const metricsGrid = document.getElementById('metricsGrid');
+    const chartsGrid = document.getElementById('chartsGrid');
+
+    if (metricsGrid) {
+        // Load metrics
+        metricsGrid.innerHTML = roleData.metrics.map(metric => `
+            <div class="metric-card">
+                <div class="metric-header">
+                    <div class="metric-icon">${getMetricIcon(metric.icon)}</div>
+                    <div class="metric-value">${metric.value}</div>
+                </div>
+                <h3 class="metric-title">${metric.title}</h3>
+                <div class="metric-trend trend-${metric.trend}">
+                    <span class="trend-indicator">${getTrendIcon(metric.trend)}</span>
+                    ${metric.trendText}
+                </div>
+                <p class="metric-description">${metric.description}</p>
+            </div>
+        `).join('');
+    }
+
+    if (chartsGrid) {
+        // Load charts
+        chartsGrid.innerHTML = roleData.charts.map(chart => `
+            <div class="chart-container">
+                <h3>${chart.title}</h3>
+                <div class="chart-display" data-chart-type="${chart.type}" data-chart-data="${chart.data}">
+                    <div class="chart-placeholder">
+                        ${chart.type.toUpperCase()} Chart - ${chart.title}
+                    </div>
+                </div>
+            </div>
+        `).join('');
+        
+        // Initialize charts with sample data
+        initializeCharts();
+    }
+}
+
+// Section Navigation
+function switchSection(sectionName) {
+    console.log('Switching to section:', sectionName);
+    
+    // Hide all sections
+    const sections = document.querySelectorAll('.content-section');
+    sections.forEach(section => section.classList.remove('active'));
+    
+    // Show target section
+    const targetSection = document.getElementById(sectionName);
+    if (targetSection) {
+        targetSection.classList.add('active');
+    }
+    
+    // Update navigation
+    document.querySelectorAll('.nav-link').forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('data-section') === sectionName) {
+            link.classList.add('active');
+        }
+    });
+    
+    // Load section-specific data
+    switch(sectionName) {
+        case 'dashboard':
+            loadDashboardContent();
+            break;
+        case 'monitoring':
+            loadMonitoringData();
+            break;
+        case 'analytics':
+            loadAnalyticsData();
+            break;
+        case 'alerts':
+            loadAlertsData();
+            break;
+        case 'reports':
+            loadReportsData();
+            break;
+    }
+}
+
+// Main Application Initialization
+function initializeMainApp() {
+    updateUserDisplay();
+    switchSection('dashboard');
+    loadLocationDetails();
+    updateMapDisplay();
+    
+    if (AppState.autoRefresh) {
+        startAutoRefresh();
+    }
+}
+
+function updateUserDisplay() {
+    const roleNames = {
+        farmer: 'Farmer',
+        policymaker: 'Policy Maker',
+        planner: 'Planner',
+        researcher: 'Researcher'
+    };
+    
+    const userRole = document.getElementById('userRole');
+    if (userRole) {
+        userRole.textContent = roleNames[AppState.currentRole] || 'User';
+    }
 }
 
 // Location Details for Farmers
@@ -2655,6 +2688,136 @@ const HelpQA = {
     ]
 };
 
+// Chatbot Knowledge Base - Rule Based
+const ChatbotRules = {
+    // General responses
+    greetings: {
+        patterns: ['hello', 'hi', 'hey', 'greetings'],
+        responses: [
+            'Hello! How can I assist you with groundwater management today?',
+            'Hi there! What would you like to know about groundwater monitoring?',
+            'Greetings! I\'m here to help with your groundwater-related questions.'
+        ]
+    },
+    thankyou: {
+        patterns: ['thank', 'thanks', 'appreciate'],
+        responses: [
+            'You\'re welcome! Is there anything else you\'d like to know?',
+            'Happy to help! Feel free to ask more questions.',
+            'Glad I could assist! Let me know if you have other questions.'
+        ]
+    },
+    
+    // Role-specific knowledge bases
+    farmer: {
+        irrigation: {
+            patterns: ['irrigation', 'water crops', 'when to water'],
+            responses: [
+                'Based on current groundwater levels, optimal irrigation times are early morning or late evening to reduce evaporation.',
+                'You should check soil moisture before irrigating. The current recommendation is to water every 2-3 days.',
+                'Consider drip irrigation for water efficiency. Current groundwater levels suggest moderate irrigation is sufficient.'
+            ]
+        },
+        waterLevel: {
+            patterns: ['water level', 'groundwater level', 'well level'],
+            responses: [
+                'Current groundwater levels in your area are at 65% of capacity, which is normal for this season.',
+                'The latest readings show stable water levels in your region. No immediate concerns.',
+                'Water levels are being monitored. You can check the dashboard for real-time updates.'
+            ]
+        },
+        crops: {
+            patterns: ['best crops', 'what to plant', 'crop suggestions'],
+            responses: [
+                'Based on current soil and water conditions, consider planting drought-resistant crops like millets or pulses.',
+                'The following crops are well-suited for current groundwater levels: sorghum, chickpeas, and pearl millet.',
+                'For optimal water usage, consider crop rotation with legumes to improve soil health.'
+            ]
+        }
+    },
+    
+    policymaker: {
+        regulations: {
+            patterns: ['regulations', 'policies', 'water laws'],
+            responses: [
+                'Current groundwater policies emphasize sustainable extraction limits and community management.',
+                'New regulations require water budgeting and monitoring for large-scale water users.',
+                'Policy updates include incentives for water conservation and rainwater harvesting.'
+            ]
+        },
+        data: {
+            patterns: ['data', 'statistics', 'reports'],
+            responses: [
+                'The latest groundwater report shows a 12% improvement in water table levels in the northern region.',
+                'Annual groundwater extraction data is available in the reports section of the dashboard.',
+                'You can access real-time monitoring data and analytics in the reports section.'
+            ]
+        },
+        conservation: {
+            patterns: ['conservation', 'sustainability', 'water saving'],
+            responses: [
+                'Recommended conservation measures include promoting water-efficient irrigation and rainwater harvesting.',
+                'Community awareness programs have shown a 20% reduction in water wastage in pilot areas.',
+                'Consider implementing tiered water pricing to encourage conservation.'
+            ]
+        }
+    },
+    
+    researcher: {
+        analysis: {
+            patterns: ['trends', 'analysis', 'research data'],
+            responses: [
+                'Recent analysis shows a 5% annual decline in groundwater levels in the southern region.',
+                'Long-term data indicates seasonal variations in water table depth. Would you like to see the graphs?',
+                'Our latest research highlights the impact of climate change on groundwater recharge patterns.'
+            ]
+        },
+        methodology: {
+            patterns: ['method', 'how to measure', 'data collection'],
+            responses: [
+                'We use automated DWLRs (Digital Water Level Recorders) for precise, continuous monitoring.',
+                'Data is collected hourly from over 500 monitoring wells across the region.',
+                'Our methodology includes satellite data validation and ground truthing for accuracy.'
+            ]
+        },
+        collaboration: {
+            patterns: ['collaborate', 'partnership', 'research'],
+            responses: [
+                'We welcome research collaborations. Please contact our team for data sharing agreements.',
+                'You can access our open data portal for non-commercial research purposes.',
+                'Let us know your research interests and we can discuss potential collaboration opportunities.'
+            ]
+        }
+    },
+    
+    planner: {
+        infrastructure: {
+            patterns: ['infrastructure', 'water supply', 'projects'],
+            responses: [
+                'Current infrastructure projects focus on improving water distribution efficiency by 30%.',
+                'The new pipeline project is expected to reduce water losses by 15% in urban areas.',
+                'We recommend prioritizing maintenance of existing infrastructure before new developments.'
+            ]
+        },
+        development: {
+            patterns: ['development', 'urban planning', 'zoning'],
+            responses: [
+                'New developments must include rainwater harvesting and water recycling systems.',
+                'The zoning plan designates water-sensitive areas with restricted development.',
+                'Our water-sensitive urban design guidelines are available in the resources section.'
+            ]
+        },
+        resources: {
+            patterns: ['resources', 'funding', 'grants'],
+            responses: [
+                'Government grants are available for water conservation projects in rural areas.',
+                'The Water Resources Development Fund provides low-interest loans for infrastructure projects.',
+                'Check our funding opportunities page for current grant applications and deadlines.'
+            ]
+        }
+    }
+};
+
 // Chatbot Functionality
 document.addEventListener('DOMContentLoaded', function() {
     const chatbotWidget = document.getElementById('chatbot-widget');
@@ -2727,69 +2890,65 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 1000 + Math.random() * 2000);
     }
 
-    // Enhanced response logic for the chatbot with role-based responses
+    // Rule-based response logic for the chatbot
     function getBotResponse(message) {
-        const msg = message.toLowerCase();
-        const currentRole = AppState.currentRole || 'farmer'; // Default to farmer if no role is set
+        const msg = message.toLowerCase().trim();
+        const currentRole = AppState.currentRole || 'farmer';
         
-        // Greetings
-        if (msg.includes('hello') || msg.includes('hi') || msg.includes('hey')) {
-            const greeting = `Hello${currentRole ? ' ' + currentRole.charAt(0).toUpperCase() + currentRole.slice(1) : ''}!`;
-            return `${greeting} I'm your Groundwater Assistant. How can I help you today?`;
+        // Check for greetings
+        if (ChatbotRules.greetings.patterns.some(word => msg.includes(word))) {
+            return getRandomResponse(ChatbotRules.greetings.responses);
         }
         
-        // Help command - show role-specific help
-        if (msg.includes('help') || msg.includes('support') || msg === '?') {
-            return getRoleBasedHelp(currentRole);
+        // Check for thank you messages
+        if (ChatbotRules.thankyou.patterns.some(word => msg.includes(word))) {
+            return getRandomResponse(ChatbotRules.thankyou.responses);
         }
         
-        // About the system
-        if (msg.includes('about') || msg.includes('what is this')) {
-            return "This is a Groundwater Monitoring System that provides real-time data and analytics for DWLR (Digital Water Level Recorder) stations across India.";
-        }
-        
-        // Water level queries
-        if (msg.includes('water level') || msg.includes('groundwater level')) {
-            return "You can check current groundwater levels in the 'Live Station Monitoring' section. Would you like me to take you there?";
-        }
-        
-        // Check for role-specific FAQ questions
-        if (HelpQA[currentRole]) {
-            const qa = HelpQA[currentRole].find(item => 
-                msg.includes(item.q.toLowerCase().split(' ')[0]) || // Match first word
-                item.q.toLowerCase().includes(msg) || // Or if message is part of question
-                msg.split(' ').some(word => item.q.toLowerCase().includes(word)) // Or any word matches
-            );
-            
-            if (qa) {
-                return qa.a;
+        // Check role-specific rules
+        if (ChatbotRules[currentRole]) {
+            for (const [category, rule] of Object.entries(ChatbotRules[currentRole])) {
+                if (rule.patterns.some(pattern => msg.includes(pattern))) {
+                    return getRandomResponse(rule.responses);
+                }
             }
         }
         
-        // Default responses
-        const defaultResponses = [
-            "I'm not sure I understand. Could you rephrase that?",
-            `I can help you with ${currentRole}-specific questions. Try asking about DWLR data or type 'help' for suggestions.`,
-            "I'm here to help! Could you be more specific about what you're looking for?",
-            "I don't have that information right now. Try checking the dashboard for more details."
-        ];
-        return defaultResponses[Math.floor(Math.random() * defaultResponses.length)];
-    }
-    
-    // Get role-based help with suggested questions
-    function getRoleBasedHelp(role) {
-        if (!HelpQA[role]) {
-            return "I can help you with information about groundwater levels, monitoring stations, and data analysis. What would you like to know?";
+        // Check for help command
+        if (msg === 'help' || msg === '?' || msg.includes('what can you do')) {
+            return getRoleBasedHelp(currentRole);
         }
         
-        let helpText = `I can help you with ${role}-specific questions. Here are some things you can ask me:\n\n`;
+        // Default response if no rules match
+        return getDefaultResponse(currentRole);
+    }
+    
+    // Get a random response from an array
+    function getRandomResponse(responses) {
+        return responses[Math.floor(Math.random() * responses.length)];
+    }
+    
+    // Get role-based help message
+    function getRoleBasedHelp(role) {
+        const roleNames = {
+            'farmer': 'Farmer',
+            'policymaker': 'Policy Maker',
+            'researcher': 'Researcher',
+            'planner': 'Planner'
+        };
         
-        // Add role-specific questions
-        helpText += HelpQA[role].map(qa => `• "${qa.q}"`).join('\n');
+        let helpText = `I'm your ${roleNames[role] || role} Assistant. Here's what I can help with:\n\n`;
+        
+        // Add role-specific help topics
+        if (ChatbotRules[role]) {
+            for (const [category, rule] of Object.entries(ChatbotRules[role])) {
+                helpText += `• ${category.charAt(0).toUpperCase() + category.slice(1)}: `;
+                helpText += `You can ask about ${rule.patterns.join(', ')}.\n`;
+            }
+        }
         
         // Add general help
-        helpText += '\n\nYou can also ask about water levels, data analysis, or any other groundwater-related questions.';
-        
+        helpText += '\nTry asking a specific question or type a topic you\'re interested in.';
         return helpText;
     }
 
@@ -2816,22 +2975,203 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    // Add a message to the chat
+    function addMessage(content, isUser = false, role = null) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `chatbot-message ${isUser ? 'user' : 'bot'}`;
+        
+        const now = new Date();
+        const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        
+        messageDiv.innerHTML = `
+            <div class="message-content">
+                ${content}
+            </div>
+            <div class="message-time">${timeString}</div>
+        `;
+        
+        chatMessages.appendChild(messageDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        
+        // Update role class if provided
+        if (role) {
+            messageDiv.classList.add(`role-${role}`);
+        }
+    }
+    
+    // Initialize with role-based welcome message
+    function initializeChatbot() {
+        const currentRole = AppState.currentRole || 'farmer';
+        const welcomeMessages = {
+            farmer: "🌱 Welcome, Farmer! I'm here to help with irrigation, crop planning, and water management. What would you like to know?",
+            policymaker: "🏛️ Hello, Policy Maker! I can assist with water policies, regulations, and conservation strategies. How can I help?",
+            researcher: "🔬 Greetings, Researcher! I provide access to groundwater data, analysis tools, and research resources. What would you like to explore?",
+            planner: "📐 Welcome, Planner! I can help with infrastructure planning, resource allocation, and sustainable development. How can I assist you?"
+        };
+        
+        console.log('Initializing chat for role:', currentRole);
+        
+        // Set role class on the chat widget
+        const chatHeader = document.getElementById('chatbot-header');
+        if (chatHeader) {
+            chatHeader.className = 'chatbot-header';
+            chatHeader.classList.add(`chatbot-header-${currentRole}`);
+        }
+        
+        // Clear existing messages
+        if (chatMessages) {
+            chatMessages.innerHTML = '';
+            
+            // Add welcome message
+            addMessage(welcomeMessages[currentRole] || welcomeMessages.farmer, false, currentRole);
+            
+            // Add suggested questions after a short delay
+            setTimeout(() => {
+                addSuggestedQuestions(currentRole);
+            }, 500);
+        }
+    }
+    
+    // Add suggested questions based on role
+    function addSuggestedQuestions(role) {
+        console.log('Adding suggested questions for role:', role);
+        const suggestions = {
+            farmer: [
+                { text: 'What is the current water level in my area?', category: 'waterLevel' },
+                { text: 'When should I water my crops?', category: 'irrigation' },
+                { text: 'What crops are best for the current season?', category: 'crops' }
+            ],
+            policymaker: [
+                { text: 'What are the current water regulations?', category: 'regulations' },
+                { text: 'Show me the latest groundwater data', category: 'data' },
+                { text: 'What conservation measures are most effective?', category: 'conservation' }
+            ],
+            researcher: [
+                { text: 'Show me groundwater trends', category: 'analysis' },
+                { text: 'How is the data collected?', category: 'methodology' },
+                { text: 'Can I access the raw data?', category: 'collaboration' }
+            ],
+            planner: [
+                { text: 'What infrastructure projects are planned?', category: 'infrastructure' },
+                { text: 'Show me water resource maps', category: 'development' },
+                { text: 'What are the current water demands?', category: 'resources' }
+            ]
+        };
+        
+        // Clear any existing suggestions
+        const existingSuggestions = document.querySelectorAll('.suggested-questions');
+        existingSuggestions.forEach(el => el.remove());
+        
+        // Create new suggestions container
+        const suggestionsContainer = document.createElement('div');
+        suggestionsContainer.className = 'suggested-questions';
+        
+        // Add title
+        const title = document.createElement('p');
+        title.textContent = 'Quick questions:';
+        suggestionsContainer.appendChild(title);
+        
+        // Add buttons container
+        const buttonsContainer = document.createElement('div');
+        buttonsContainer.className = 'suggestion-buttons';
+        
+        // Add suggestion buttons
+        const roleSuggestions = suggestions[role] || [];
+        roleSuggestions.forEach(suggestion => {
+            const button = document.createElement('button');
+            button.className = 'suggestion-btn';
+            button.textContent = suggestion.text;
+            button.dataset.category = suggestion.category;
+            
+            button.addEventListener('click', () => {
+                // Simulate user clicking the suggestion
+                const question = suggestion.text;
+                addMessage(question, true);
+                
+                // Show typing indicator
+                const typingIndicator = document.createElement('div');
+                typingIndicator.className = 'typing-indicator';
+                typingIndicator.innerHTML = `
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                `;
+                
+                const messageDiv = document.createElement('div');
+                messageDiv.className = 'chatbot-message bot';
+                messageDiv.appendChild(typingIndicator);
+                chatMessages.appendChild(messageDiv);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+                
+                // Simulate bot response after a delay
+                setTimeout(() => {
+                    // Remove typing indicator
+                    messageDiv.remove();
+                    
+                    // Add bot response
+                    const response = getBotResponse(question);
+                    addMessage(response, false, role);
+                }, 1000 + Math.random() * 1000);
+            });
+            
+            buttonsContainer.appendChild(button);
+        });
+        
+        suggestionsContainer.appendChild(buttonsContainer);
+        
+        // Add suggestions to the last bot message
+        const lastBotMessage = document.querySelector('.chatbot-message.bot:last-child .message-content');
+        if (lastBotMessage) {
+            lastBotMessage.appendChild(suggestionsContainer);
+        } else {
+            // If no bot message exists, create one
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'chatbot-message bot';
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            contentDiv.appendChild(suggestionsContainer);
+            messageDiv.appendChild(contentDiv);
+            chatMessages.appendChild(messageDiv);
+        }
+        
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+    
+    // Handle role selection
+    document.querySelectorAll('.role-card').forEach(card => {
+        card.addEventListener('click', function() {
+            const role = this.getAttribute('data-role');
+            AppState.currentRole = role;
+            
+            // Show the app container and hide login
+            document.getElementById('loginContainer').style.display = 'none';
+            document.getElementById('appContainer').style.display = 'block';
+            
+            // Initialize the chat
+            if (chatbotWidget.classList.contains('hidden')) {
+                toggleChat();
+            }
+            initializeChatbot();
+            
+            // Dispatch role selected event
+            const event = new CustomEvent('roleSelected', { detail: { role } });
+            document.dispatchEvent(event);
+        });
+    });
+    
+    // Initialize the chat when a role is selected via event
+    document.addEventListener('roleSelected', function(e) {
+        if (chatbotWidget.classList.contains('hidden')) {
+            toggleChat();
+        }
+        initializeChatbot();
+    });
+    
     // Initial state
     chatbotWidget.classList.add('hidden');
 });
 
-// Service Worker Registration for Offline Support
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function() {
-        navigator.serviceWorker.register('/sw.js')
-            .then(function(registration) {
-                console.log('ServiceWorker registration successful');
-            })
-            .catch(function(error) {
-                console.log('ServiceWorker registration failed:', error);
-            });
-    });
-}
+// Service Worker registration removed to fix 404 error
 
 // Initialize Resize Observer for Responsive Charts
 if (window.ResizeObserver) {
