@@ -2631,6 +2631,195 @@ function handleSwipe() {
     }
 }
 
+// Chatbot Help QA Data
+const HelpQA = {
+    farmer: [
+        { q: 'What is DWLR data?', a: 'DWLR (Digital Water Level Recorder) dataset records groundwater levels automatically at regular intervals.' },
+        { q: 'How can DWLR help farmers?', a: 'It helps farmers monitor groundwater availability, decide irrigation schedules, and avoid over-pumping.' },
+        { q: 'How often is DWLR data collected?', a: 'DWLR devices typically record data hourly, giving farmers near real-time groundwater status.' }
+    ],
+    policymaker: [
+        { q: 'Why is DWLR important for policy makers?', a: 'It provides evidence-based data for groundwater governance, conservation, and regulatory decisions.' },
+        { q: 'Can DWLR data support water allocation policies?', a: 'Yes, it shows aquifer stress levels, guiding fair allocation of groundwater resources.' },
+        { q: 'How does DWLR ensure transparency?', a: 'By providing continuous, tamper-proof measurements accessible for public monitoring.' }
+    ],
+    researcher: [
+        { q: 'How can researchers use DWLR datasets?', a: 'Researchers analyze DWLR datasets for groundwater trends, aquifer recharge, and climate impacts.' },
+        { q: 'What is the format of DWLR data?', a: 'DWLR data usually comes as time-series with timestamped groundwater levels, often in CSV or database format.' },
+        { q: 'Can DWLR data integrate with GIS?', a: 'Yes, DWLR datasets can be mapped with GIS for spatial analysis of groundwater changes.' }
+    ],
+    planner: [
+        { q: 'How can planners use DWLR data?', a: 'Planners use DWLR data to design sustainable irrigation, urban supply, and drought management plans.' },
+        { q: 'Does DWLR help in water budgeting?', a: 'Yes, DWLR datasets help planners balance demand with available groundwater storage.' },
+        { q: 'Can DWLR data prevent water scarcity?', a: 'By enabling early warnings and data-driven planning, DWLR reduces the risk of future water crises.' }
+    ]
+};
+
+// Chatbot Functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const chatbotWidget = document.getElementById('chatbot-widget');
+    const chatTrigger = document.getElementById('chatbot-trigger');
+    const minimizeBtn = document.getElementById('minimize-chat');
+    const closeBtn = document.getElementById('close-chat');
+    const chatMessages = document.getElementById('chatbot-messages');
+    const chatInput = document.getElementById('chatbot-input');
+    const sendBtn = document.getElementById('send-message');
+    let isChatOpen = false;
+
+    // Toggle chat window
+    function toggleChat() {
+        isChatOpen = !isChatOpen;
+        if (isChatOpen) {
+            chatbotWidget.classList.remove('hidden');
+            chatTrigger.classList.add('hidden');
+            chatInput.focus();
+        } else {
+            chatbotWidget.classList.add('hidden');
+            chatTrigger.classList.remove('hidden');
+        }
+    }
+
+    // Add a message to the chat
+    function addMessage(content, isUser = false) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `chatbot-message ${isUser ? 'user' : 'bot'}`;
+        
+        const now = new Date();
+        const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        
+        messageDiv.innerHTML = `
+            <div class="message-content">${content}</div>
+            <div class="message-time">${timeString}</div>
+        `;
+        
+        chatMessages.appendChild(messageDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    // Handle sending a message
+    function sendMessage() {
+        const message = chatInput.value.trim();
+        if (message === '') return;
+        
+        // Add user message to chat
+        addMessage(message, true);
+        chatInput.value = '';
+        
+        // Simulate typing indicator
+        const typingIndicator = document.createElement('div');
+        typingIndicator.className = 'chatbot-message bot';
+        typingIndicator.id = 'typing-indicator';
+        typingIndicator.innerHTML = `
+            <div class="message-content">
+                <span class="typing-dot">.</span>
+                <span class="typing-dot">.</span>
+                <span class="typing-dot">.</span>
+            </div>
+        `;
+        chatMessages.appendChild(typingIndicator);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        
+        // Simulate bot response after a delay
+        setTimeout(() => {
+            document.getElementById('typing-indicator')?.remove();
+            const botResponse = getBotResponse(message);
+            addMessage(botResponse);
+        }, 1000 + Math.random() * 2000);
+    }
+
+    // Enhanced response logic for the chatbot with role-based responses
+    function getBotResponse(message) {
+        const msg = message.toLowerCase();
+        const currentRole = AppState.currentRole || 'farmer'; // Default to farmer if no role is set
+        
+        // Greetings
+        if (msg.includes('hello') || msg.includes('hi') || msg.includes('hey')) {
+            const greeting = `Hello${currentRole ? ' ' + currentRole.charAt(0).toUpperCase() + currentRole.slice(1) : ''}!`;
+            return `${greeting} I'm your Groundwater Assistant. How can I help you today?`;
+        }
+        
+        // Help command - show role-specific help
+        if (msg.includes('help') || msg.includes('support') || msg === '?') {
+            return getRoleBasedHelp(currentRole);
+        }
+        
+        // About the system
+        if (msg.includes('about') || msg.includes('what is this')) {
+            return "This is a Groundwater Monitoring System that provides real-time data and analytics for DWLR (Digital Water Level Recorder) stations across India.";
+        }
+        
+        // Water level queries
+        if (msg.includes('water level') || msg.includes('groundwater level')) {
+            return "You can check current groundwater levels in the 'Live Station Monitoring' section. Would you like me to take you there?";
+        }
+        
+        // Check for role-specific FAQ questions
+        if (HelpQA[currentRole]) {
+            const qa = HelpQA[currentRole].find(item => 
+                msg.includes(item.q.toLowerCase().split(' ')[0]) || // Match first word
+                item.q.toLowerCase().includes(msg) || // Or if message is part of question
+                msg.split(' ').some(word => item.q.toLowerCase().includes(word)) // Or any word matches
+            );
+            
+            if (qa) {
+                return qa.a;
+            }
+        }
+        
+        // Default responses
+        const defaultResponses = [
+            "I'm not sure I understand. Could you rephrase that?",
+            `I can help you with ${currentRole}-specific questions. Try asking about DWLR data or type 'help' for suggestions.`,
+            "I'm here to help! Could you be more specific about what you're looking for?",
+            "I don't have that information right now. Try checking the dashboard for more details."
+        ];
+        return defaultResponses[Math.floor(Math.random() * defaultResponses.length)];
+    }
+    
+    // Get role-based help with suggested questions
+    function getRoleBasedHelp(role) {
+        if (!HelpQA[role]) {
+            return "I can help you with information about groundwater levels, monitoring stations, and data analysis. What would you like to know?";
+        }
+        
+        let helpText = `I can help you with ${role}-specific questions. Here are some things you can ask me:\n\n`;
+        
+        // Add role-specific questions
+        helpText += HelpQA[role].map(qa => `• "${qa.q}"`).join('\n');
+        
+        // Add general help
+        helpText += '\n\nYou can also ask about water levels, data analysis, or any other groundwater-related questions.';
+        
+        return helpText;
+    }
+
+    // Event Listeners
+    chatTrigger.addEventListener('click', toggleChat);
+    minimizeBtn.addEventListener('click', toggleChat);
+    closeBtn.addEventListener('click', toggleChat);
+    
+    sendBtn.addEventListener('click', sendMessage);
+    
+    chatInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            sendMessage();
+        }
+    });
+    
+    // Close chat when clicking outside
+    document.addEventListener('click', function(e) {
+        if (isChatOpen && 
+            !chatbotWidget.contains(e.target) && 
+            !chatTrigger.contains(e.target) &&
+            e.target !== chatTrigger) {
+            toggleChat();
+        }
+    });
+
+    // Initial state
+    chatbotWidget.classList.add('hidden');
+});
+
 // Service Worker Registration for Offline Support
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', function() {
